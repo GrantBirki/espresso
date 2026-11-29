@@ -11,7 +11,8 @@ final class AppController {
     private let aboutWindowController = AboutWindowController()
     private var isMenuOpen = false
     private let countdownTimer = CountdownTimer()
-    private var clockObservation: AnyCancellable?
+    private var observations: Set<AnyCancellable> = []
+    private var sleepObservations: [NotificationCenter.ObservationToken] = []
 
     init(espressoController: EspressoController = EspressoController()) {
         settings = SettingsStore()
@@ -52,18 +53,37 @@ final class AppController {
         AppLog.app.info("Espresso AppController start")
         menuBarController.start()
         settings.synchronizeLaunchAtLogin()
-        clockObservation = Publishers.Merge3(
+        // Cancel the Away timer synchronously before macOS suspends the app.
+        let center = NSWorkspace.shared.notificationCenter
+        sleepObservations = [
+            center.addObserver(for: NSWorkspace.WillSleepMessage.self) { [weak self] _ in
+                self?.espressoController.systemWillSleep()
+            },
+            center.addObserver(for: NSWorkspace.DidWakeMessage.self) { [weak self] _ in
+                self?.espressoController.systemDidWake()
+                self?.updateVisibleState()
+            },
+        ]
+        Publishers.Merge(
+            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification),
+            center.publisher(for: NSWorkspace.screensDidWakeNotification)
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.espressoController.retryBrightnessRestore() }
+        .store(in: &observations)
+        Publishers.Merge(
             NotificationCenter.default.publisher(for: .NSSystemClockDidChange),
-            NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange),
-            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in self?.updateVisibleState() }
+        .store(in: &observations)
         updateVisibleState()
     }
 
     func stop() {
-        clockObservation = nil
+        sleepObservations.removeAll()
+        observations.removeAll()
         espressoController.stop()
     }
 
@@ -109,7 +129,7 @@ final class CountdownTimer {
         settingsVisible: Bool,
         refresh: @escaping @MainActor () -> Void
     ) {
-        guard session?.endUptime != nil, menuOpen || settingsVisible else {
+        guard session?.deadline != nil, menuOpen || settingsVisible else {
             timer?.invalidate()
             timer = nil
             return
