@@ -4,6 +4,7 @@ import Foundation
 struct MenuBarState: Equatable {
     var session: AwakeSession?
     var errorMessage: String?
+    var brightnessWarning: String?
     var needsToCoolDown = false
     var now: Date
     var sessionTime: TimeInterval
@@ -80,6 +81,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let menu = NSMenu()
     private let statusItemView = NSMenuItem(title: "Espresso is off", action: nil, keyEquivalent: "")
+    private let brightnessWarningItem = NSMenuItem()
     private var durationItems: [AwakeDuration: NSMenuItem] = [:]
     private let stopItem = NSMenuItem(title: "Stop Espresso", action: #selector(stop), keyEquivalent: "")
     private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
@@ -134,6 +136,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         statusItemView.isEnabled = false
         menu.delegate = self
         menu.addItem(statusItemView)
+        brightnessWarningItem.isEnabled = false
+        menu.addItem(brightnessWarningItem)
         menu.addItem(.separator())
 
         for duration in AwakeDuration.allCases {
@@ -180,6 +184,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func refresh() {
         statusItemView.title = state.statusTitle
+        brightnessWarningItem.title = state.brightnessWarning ?? ""
+        brightnessWarningItem.isHidden = state.brightnessWarning == nil
         stopItem.isHidden = state.stopItemHidden
 
         for (duration, item) in durationItems {

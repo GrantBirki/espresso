@@ -1,6 +1,12 @@
 import Foundation
 import IOKit.pwr_mgt
 
+extension AwakeDuration {
+    var assertionType: String {
+        self == .away ? kIOPMAssertionTypePreventUserIdleSystemSleep : kIOPMAssertionTypePreventUserIdleDisplaySleep
+    }
+}
+
 final class IOKitSleepAssertionClient: SleepAssertionClient {
     func createAssertion(duration: AwakeDuration) -> Result<SleepAssertionIdentifier, SleepAssertionError> {
         var assertionID: IOPMAssertionID = 0
@@ -8,7 +14,7 @@ final class IOKitSleepAssertionClient: SleepAssertionClient {
         let name = "Espresso keeps your Mac awake" as CFString
         let details = "Espresso is active for \(duration.menuTitle)." as CFString
         let result = IOPMAssertionCreateWithDescription(
-            kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+            duration.assertionType as CFString,
             name,
             details,
             name,

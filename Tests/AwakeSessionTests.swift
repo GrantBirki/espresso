@@ -5,13 +5,13 @@ import XCTest
 final class AwakeSessionTests: XCTestCase {
     private let startUptime: TimeInterval = 1000
 
-    func testFiniteSessionComputesEndUptime() {
+    func testFiniteSessionComputesDeadline() {
         let session = AwakeSession(duration: .thirtyMinutes, startTime: startUptime)
 
         XCTAssertEqual(session.deadline, startUptime + 30 * 60)
     }
 
-    func testIndefiniteSessionHasNoEndUptime() {
+    func testIndefiniteSessionHasNoDeadline() {
         let session = AwakeSession(duration: .indefinitely, startTime: startUptime)
 
         XCTAssertNil(session.deadline)
@@ -19,7 +19,7 @@ final class AwakeSessionTests: XCTestCase {
         XCTAssertEqual(session.remainingLabel(at: startUptime), "Indefinitely")
     }
 
-    func testFiniteSessionExpiresAtEndUptime() {
+    func testFiniteSessionExpiresAtDeadline() {
         let session = AwakeSession(duration: .fifteenMinutes, startTime: startUptime)
 
         XCTAssertTrue(session.isActive(at: startUptime + 899))

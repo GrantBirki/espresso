@@ -11,7 +11,7 @@ final class AppController {
     private let aboutWindowController = AboutWindowController()
     private var isMenuOpen = false
     private let countdownTimer = CountdownTimer()
-    private var clockObservation: AnyCancellable?
+    private var observations: Set<AnyCancellable> = []
     private var sleepObservations: [NotificationCenter.ObservationToken] = []
 
     init(espressoController: EspressoController = EspressoController()) {
@@ -64,18 +64,26 @@ final class AppController {
                 self?.updateVisibleState()
             },
         ]
-        clockObservation = Publishers.Merge(
+        Publishers.Merge(
+            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification),
+            center.publisher(for: NSWorkspace.screensDidWakeNotification)
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.espressoController.retryBrightnessRestore() }
+        .store(in: &observations)
+        Publishers.Merge(
             NotificationCenter.default.publisher(for: .NSSystemClockDidChange),
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in self?.updateVisibleState() }
+        .store(in: &observations)
         updateVisibleState()
     }
 
     func stop() {
         sleepObservations.removeAll()
-        clockObservation = nil
+        observations.removeAll()
         espressoController.stop()
     }
 

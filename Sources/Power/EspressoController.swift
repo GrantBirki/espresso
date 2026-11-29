@@ -23,6 +23,10 @@ final class EspressoController {
     private var errorMessage: String?
     var onStateChange: (() -> Void)?
 
+    private var needsBrightnessRestore: Bool {
+        previousBrightness != nil && session?.duration != .away
+    }
+
     init(
         assertionClient: SleepAssertionClient = IOKitSleepAssertionClient(),
         brightness: DisplayBrightness = MacBookBrightness(),
@@ -112,10 +116,15 @@ final class EspressoController {
     func systemDidWake() {
         if session?.duration == .away {
             expireIfNeeded()
-        } else if previousBrightness != nil {
-            restoreBrightness()
-            onStateChange?()
+        } else {
+            retryBrightnessRestore()
         }
+    }
+
+    func retryBrightnessRestore() {
+        guard needsBrightnessRestore else { return }
+        restoreBrightness()
+        onStateChange?()
     }
 
     private func sessionTime(for duration: AwakeDuration?) -> TimeInterval {
@@ -144,6 +153,7 @@ final class EspressoController {
         MenuBarState(
             session: session,
             errorMessage: errorMessage,
+            brightnessWarning: needsBrightnessRestore ? "Couldn't restore brightness. Use the brightness keys." : nil,
             needsToCoolDown: needsToCoolDown,
             now: date ?? now(),
             sessionTime: sessionTime(for: session?.duration),
@@ -204,12 +214,10 @@ final class EspressoController {
     private func restoreBrightness() {
         guard let previousBrightness else { return }
         guard brightness.set(previousBrightness) else {
-            errorMessage = "Couldn't restore brightness. Use the brightness keys."
             AppLog.power.error("Unable to restore built-in display brightness")
             return
         }
         self.previousBrightness = nil
-        errorMessage = nil
     }
 
     private func cancelAssertionTimer() {

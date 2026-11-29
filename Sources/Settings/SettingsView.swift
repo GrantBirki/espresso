@@ -14,6 +14,9 @@ struct SettingsView: View {
                     Label(state.menuState.statusTitle, systemImage: state.menuState.statusSymbolName)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                    if let warning = state.menuState.brightnessWarning {
+                        Text(warning).font(.callout)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -42,6 +45,7 @@ struct SettingsView: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(
                         "Away turns the built-in brightness down to zero for eight hours. "
+                            + "Your display can sleep and lock on its usual schedule. "
                             + "Other sessions keep the display awake. "
                             + "Manual sleep, lid close, low battery, and thermal events can still sleep the Mac."
                     )

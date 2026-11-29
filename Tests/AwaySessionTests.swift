@@ -96,12 +96,48 @@ final class AwaySessionTests: XCTestCase {
         controller.stop()
         XCTAssertEqual(assertions.releasedAssertions, [1])
         XCTAssertFalse(controller.menuBarState().isActive)
-        XCTAssertTrue(controller.menuBarState().statusTitle.contains("Couldn't restore brightness"))
+        XCTAssertNotNil(controller.menuBarState().brightnessWarning)
 
         brightness.canWrite = true
         controller.systemDidWake()
         XCTAssertEqual(brightness.writes, [0, 0.73])
         XCTAssertEqual(controller.menuBarState().statusTitle, "Espresso is off")
+        XCTAssertNil(controller.menuBarState().brightnessWarning)
+    }
+
+    func testPanelReturningRestoresBrightnessDuringAReplacementSession() {
+        let controller = controller()
+        controller.start(duration: .away)
+        controller.retryBrightnessRestore()
+        XCTAssertEqual(brightness.writes, [0])
+
+        brightness.canWrite = false
+        controller.start(duration: .indefinitely)
+        controller.retryBrightnessRestore()
+        XCTAssertEqual(controller.menuBarState().statusTitle, "On indefinitely")
+        XCTAssertNotNil(controller.menuBarState().brightnessWarning)
+
+        brightness.canWrite = true
+        controller.retryBrightnessRestore()
+        controller.retryBrightnessRestore()
+        XCTAssertNil(controller.menuBarState().brightnessWarning)
+        XCTAssertEqual(brightness.writes, [0, 0.73])
+        XCTAssertEqual(controller.session?.duration, .indefinitely)
+        XCTAssertEqual(assertions.releasedAssertions, [1])
+    }
+
+    func testBrightnessRecoveryPreservesAnAssertionError() {
+        let controller = controller()
+        controller.start(duration: .away)
+        brightness.canWrite = false
+        assertions.nextResult = .failure(SleepAssertionError(code: -1))
+        controller.start(duration: .oneHour)
+        XCTAssertNotNil(controller.menuBarState().brightnessWarning)
+
+        brightness.canWrite = true
+        controller.retryBrightnessRestore()
+        XCTAssertNil(controller.menuBarState().brightnessWarning)
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Unable to start")
     }
 }
 

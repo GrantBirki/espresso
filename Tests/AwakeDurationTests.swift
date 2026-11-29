@@ -1,5 +1,6 @@
 @testable import Espresso
 import Foundation
+import IOKit.pwr_mgt
 import XCTest
 
 final class AwakeDurationTests: XCTestCase {
@@ -50,6 +51,13 @@ final class AwakeDurationTests: XCTestCase {
         XCTAssertEqual(AwakeDuration.twelveHours.seconds, 12 * 60 * 60)
         XCTAssertEqual(AwakeDuration.away.seconds, 8 * 60 * 60)
         XCTAssertNil(AwakeDuration.indefinitely.seconds)
+    }
+
+    func testOnlyAwayAllowsIdleDisplaySleep() {
+        XCTAssertEqual(AwakeDuration.away.assertionType, kIOPMAssertionTypePreventUserIdleSystemSleep)
+        for duration in AwakeDuration.allCases where duration != .away {
+            XCTAssertEqual(duration.assertionType, kIOPMAssertionTypePreventUserIdleDisplaySleep)
+        }
     }
 
     func testIndefiniteDurationHasNoSeconds() {
