@@ -6,11 +6,11 @@ struct MenuBarState: Equatable {
     var errorMessage: String?
     var needsToCoolDown = false
     var now: Date
-    var uptime: TimeInterval = ProcessInfo.processInfo.systemUptime
+    var sessionTime: TimeInterval
     var isStopping = false
 
     var isActive: Bool {
-        session?.isActive(at: uptime) ?? false
+        session?.isActive(at: sessionTime) ?? false
     }
 
     var selectedDuration: AwakeDuration? {
@@ -34,7 +34,11 @@ struct MenuBarState: Equatable {
         if session.duration.isIndefinite {
             return "On indefinitely"
         }
-        return "On: \(session.remainingLabel(at: uptime))"
+        return "\(activeLabel): \(session.remainingLabel(at: sessionTime))"
+    }
+
+    private var activeLabel: String {
+        session?.duration == .away ? "Away" : "On"
     }
 
     var tooltip: String {
@@ -47,9 +51,9 @@ struct MenuBarState: Equatable {
         guard let session, isActive else {
             return "Espresso: Off"
         }
-        if let remaining = session.remainingTime(at: uptime) {
+        if let remaining = session.remainingTime(at: sessionTime) {
             let endDate = now.addingTimeInterval(remaining)
-            return "Espresso: On until \(endDate.formatted(date: .omitted, time: .shortened))"
+            return "Espresso: \(activeLabel) until \(endDate.formatted(date: .omitted, time: .shortened))"
         }
         return "Espresso: On indefinitely"
     }
@@ -62,10 +66,13 @@ struct MenuBarState: Equatable {
         if isStopping {
             return "exclamationmark.triangle"
         }
+        if selectedDuration == .away {
+            return "moon.fill"
+        }
         return isActive ? "cup.and.saucer.fill" : "cup.and.saucer"
     }
 
-    static let inactive = MenuBarState(session: nil, errorMessage: nil, now: Date())
+    static let inactive = MenuBarState(session: nil, errorMessage: nil, now: Date(), sessionTime: 0)
 }
 
 @MainActor
@@ -131,6 +138,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         for duration in AwakeDuration.allCases {
             let item = NSMenuItem(title: duration.menuTitle, action: #selector(startDuration(_:)), keyEquivalent: "")
+            if duration == .away {
+                item.image = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil)
+            }
             item.target = self
             item.representedObject = duration.rawValue
             item.setAccessibilityLabel(duration.accessibilityLabel)

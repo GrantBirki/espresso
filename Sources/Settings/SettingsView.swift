@@ -41,7 +41,8 @@ struct SettingsView: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     Text(
-                        "Espresso keeps the display awake, which also prevents idle system sleep. "
+                        "Away turns the built-in brightness down to zero for eight hours. "
+                            + "Other sessions keep the display awake. "
                             + "Manual sleep, lid close, low battery, and thermal events can still sleep the Mac."
                     )
                     .font(.callout)

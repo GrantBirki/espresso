@@ -14,6 +14,7 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
     case eightHours
     case twelveHours
     case indefinitely
+    case away
 
     var id: String {
         rawValue
@@ -35,6 +36,7 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
             .eightHours,
             .twelveHours,
             .indefinitely,
+            .away,
         ])
         return values
     }
@@ -59,7 +61,7 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
             4 * 60 * 60
         case .fiveHours:
             5 * 60 * 60
-        case .eightHours:
+        case .eightHours, .away:
             8 * 60 * 60
         case .twelveHours:
             12 * 60 * 60
@@ -94,6 +96,8 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
             "12 Hours"
         case .indefinitely:
             "Indefinitely"
+        case .away:
+            "Away (8 Hours)"
         }
     }
 
@@ -123,6 +127,8 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
             "Keep your Mac awake for 12 hours"
         case .indefinitely:
             "Keep your Mac awake indefinitely"
+        case .away:
+            "Dim the built-in display and keep your Mac awake for 8 hours"
         }
     }
 

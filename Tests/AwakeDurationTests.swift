@@ -19,6 +19,7 @@ final class AwakeDurationTests: XCTestCase {
                 "8 Hours",
                 "12 Hours",
                 "Indefinitely",
+                "Away (8 Hours)",
             ])
         #else
             XCTAssertEqual(titles, [
@@ -32,6 +33,7 @@ final class AwakeDurationTests: XCTestCase {
                 "8 Hours",
                 "12 Hours",
                 "Indefinitely",
+                "Away (8 Hours)",
             ])
         #endif
     }
@@ -46,6 +48,7 @@ final class AwakeDurationTests: XCTestCase {
         XCTAssertEqual(AwakeDuration.fiveHours.seconds, 5 * 60 * 60)
         XCTAssertEqual(AwakeDuration.eightHours.seconds, 8 * 60 * 60)
         XCTAssertEqual(AwakeDuration.twelveHours.seconds, 12 * 60 * 60)
+        XCTAssertEqual(AwakeDuration.away.seconds, 8 * 60 * 60)
         XCTAssertNil(AwakeDuration.indefinitely.seconds)
     }
 

@@ -1,0 +1,123 @@
+@testable import Espresso
+import Foundation
+import XCTest
+
+@MainActor
+final class AwaySessionTests: XCTestCase {
+    private let assertions = FakeSleepAssertionClient()
+    private let brightness = FakeBrightness()
+    private var elapsed: TimeInterval = 100
+    private let eightHours: TimeInterval = 8 * 3600
+
+    private func controller() -> EspressoController {
+        EspressoController(
+            assertionClient: assertions, brightness: brightness, continuousTime: { self.elapsed },
+            uptime: { 50 }, thermalState: { .nominal }, notificationCenter: NotificationCenter()
+        )
+    }
+
+    func testAwayDimsOnceAndRestoresExactBrightnessAtDeadline() {
+        let controller = controller()
+        controller.start(duration: .away)
+        XCTAssertEqual(assertions.createdDurations, [.away])
+        XCTAssertEqual(brightness.writes, [0])
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 8h remaining")
+        XCTAssertEqual(controller.menuBarState().statusSymbolName, "moon.fill")
+
+        elapsed += eightHours - 60
+        brightness.level = 0.5 // The user can raise brightness during Away.
+        controller.expireIfNeeded()
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 1m remaining")
+        XCTAssertEqual(brightness.level, 0.5)
+
+        elapsed += 60
+        controller.expireIfNeeded()
+        controller.expireIfNeeded()
+        XCTAssertEqual(brightness.writes, [0, 0.73])
+        XCTAssertEqual(assertions.releasedAssertions, [1])
+        XCTAssertNil(controller.session)
+    }
+
+    func testSystemSleepCountsTowardTheOriginalDeadline() {
+        let controller = controller()
+        controller.start(duration: .away)
+        controller.systemWillSleep()
+        elapsed += eightHours / 2
+        controller.systemDidWake()
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 4h remaining")
+        XCTAssertEqual(brightness.writes, [0])
+
+        controller.systemWillSleep()
+        elapsed += eightHours
+        controller.systemDidWake()
+        XCTAssertEqual(brightness.writes, [0, 0.73])
+        XCTAssertEqual(assertions.releasedAssertions, [1])
+        XCTAssertNil(controller.session)
+    }
+
+    func testReplacementAndStopRestoreTheOriginalLevel() {
+        let controller = controller()
+        controller.start(duration: .away)
+        controller.start(duration: .away)
+        controller.start(duration: .eightHours)
+        elapsed += eightHours
+        controller.expireIfNeeded()
+        XCTAssertEqual(controller.session?.duration, .eightHours)
+        XCTAssertEqual(brightness.writes, [0, 0.73, 0, 0.73])
+
+        brightness.level = 0.25
+        controller.start(duration: .away)
+        controller.stop()
+        controller.stop()
+        XCTAssertEqual(brightness.writes.suffix(2), [0, 0.25])
+        XCTAssertEqual(assertions.releasedAssertions, [1, 2, 3, 4])
+    }
+
+    func testMissingPanelAndFailedWritesReleaseAssertion() {
+        let controller = controller()
+        brightness.level = nil
+        controller.start(duration: .away)
+        XCTAssertTrue(brightness.writes.isEmpty)
+        XCTAssertNil(controller.session)
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Couldn't dim the built-in display")
+
+        brightness.level = 0.73
+        brightness.canWrite = false
+        controller.start(duration: .away)
+        XCTAssertNil(controller.session)
+        XCTAssertEqual(assertions.releasedAssertions, [1, 2])
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Couldn't dim the built-in display")
+    }
+
+    func testRestoreFailureIsVisibleAndDoesNotHoldTheMacAwake() {
+        let controller = controller()
+        controller.start(duration: .away)
+        brightness.canWrite = false
+        controller.stop()
+        XCTAssertEqual(assertions.releasedAssertions, [1])
+        XCTAssertFalse(controller.menuBarState().isActive)
+        XCTAssertTrue(controller.menuBarState().statusTitle.contains("Couldn't restore brightness"))
+
+        brightness.canWrite = true
+        controller.systemDidWake()
+        XCTAssertEqual(brightness.writes, [0, 0.73])
+        XCTAssertEqual(controller.menuBarState().statusTitle, "Espresso is off")
+    }
+}
+
+final class FakeBrightness: DisplayBrightness {
+    var level: Float? = 0.73
+    var canWrite = true
+    private(set) var writes: [Float] = []
+
+    func read() -> Float? {
+        level
+    }
+
+    func set(_ level: Float) -> Bool {
+        guard canWrite else { return false }
+        writes.append(level)
+        self.level = level
+        return true
+    }
+}

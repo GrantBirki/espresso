@@ -7,7 +7,7 @@
 
 Espresso is a native macOS menu bar app that keeps your Mac awake for a chosen amount of time.
 
-Choose 15 minutes, 30 minutes, 1 hour, 2 hours, 3 hours, 4 hours, 5 hours, 8 hours, 12 hours, or indefinitely from the menu bar. Espresso keeps the display awake, which also prevents idle system sleep. The session ends when the timer expires, you stop it, or macOS reports serious or critical thermal pressure.
+Choose 15 minutes, 30 minutes, 1 hour, 2 hours, 3 hours, 4 hours, 5 hours, 8 hours, 12 hours, or indefinitely from the menu bar. These durations keep the display awake. Choose **Away (8 Hours)** to set your MacBook's built-in brightness to zero while the Mac keeps working. The session ends when the timer expires, you stop it, or macOS reports serious or critical thermal pressure.
 
 Espresso is local-only. It has no cloud service, no telemetry, no updater, and no external credentials.
 

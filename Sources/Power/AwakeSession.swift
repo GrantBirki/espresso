@@ -2,29 +2,29 @@ import Foundation
 
 struct AwakeSession: Equatable {
     let duration: AwakeDuration
-    let startUptime: TimeInterval
+    let startTime: TimeInterval
 
-    var endUptime: TimeInterval? {
+    var deadline: TimeInterval? {
         guard let seconds = duration.seconds else { return nil }
-        return startUptime + seconds
+        return startTime + seconds
     }
 
-    func isActive(at uptime: TimeInterval) -> Bool {
-        !isExpired(at: uptime)
+    func isActive(at time: TimeInterval) -> Bool {
+        !isExpired(at: time)
     }
 
-    func isExpired(at uptime: TimeInterval) -> Bool {
-        guard let endUptime else { return false }
-        return uptime >= endUptime
+    func isExpired(at time: TimeInterval) -> Bool {
+        guard let deadline else { return false }
+        return time >= deadline
     }
 
-    func remainingTime(at uptime: TimeInterval) -> TimeInterval? {
-        guard let endUptime else { return nil }
-        return max(0, endUptime - uptime)
+    func remainingTime(at time: TimeInterval) -> TimeInterval? {
+        guard let deadline else { return nil }
+        return max(0, deadline - time)
     }
 
-    func remainingLabel(at uptime: TimeInterval) -> String {
-        guard let remaining = remainingTime(at: uptime) else {
+    func remainingLabel(at time: TimeInterval) -> String {
+        guard let remaining = remainingTime(at: time) else {
             return "Indefinitely"
         }
 
