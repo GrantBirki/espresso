@@ -19,7 +19,13 @@ Espresso lives in the macOS menu bar.
 
 Espresso starts a macOS power assertion when thermal conditions allow. While the assertion is active, macOS should not dim the display due to idle time, and the Mac should not enter idle system sleep.
 
-The countdown measures elapsed system uptime, matching the power assertion's timeout. Changing the clock does not change the remaining duration, and time spent asleep does not count toward it.
+For these durations, the countdown measures elapsed system uptime, matching the power assertion's timeout. Changing the clock does not change the remaining duration, and time spent asleep does not count toward it.
+
+## Away (8 Hours)
+
+Choose the moon to save your MacBook's built-in display brightness and turn it down to zero for eight elapsed hours. Away keeps the Mac working while macOS follows your usual display sleep and lock timers. Espresso changes only the built-in brightness. You can turn off external monitors yourself.
+
+Espresso restores the saved brightness when Away expires, you stop or replace the session, you quit Espresso normally, or macOS reports serious or critical heat. If the Mac sleeps through the deadline, Espresso restores brightness on wake. If the built-in panel is unavailable, Espresso shows a warning and retries when the panel returns or wakes. You can press the brightness-up key at any time to see the screen, including if Espresso is force quit.
 
 ## Replace a Session
 

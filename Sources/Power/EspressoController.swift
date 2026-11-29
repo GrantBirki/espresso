@@ -5,6 +5,9 @@ import os
 @MainActor
 final class EspressoController {
     private let assertionClient: SleepAssertionClient
+    private let brightness: DisplayBrightness
+    private var previousBrightness: Float?
+    private let continuousTime: () -> TimeInterval
     private let now: () -> Date
     private let uptime: () -> TimeInterval
     private let thermalState: @Sendable () -> ProcessInfo.ThermalState
@@ -17,11 +20,17 @@ final class EspressoController {
     private var assertionTimer: Timer?
 
     private(set) var session: AwakeSession?
-    private(set) var lastError: SleepAssertionError?
+    private var errorMessage: String?
     var onStateChange: (() -> Void)?
+
+    private var needsBrightnessRestore: Bool {
+        previousBrightness != nil && session?.duration != .away
+    }
 
     init(
         assertionClient: SleepAssertionClient = IOKitSleepAssertionClient(),
+        brightness: DisplayBrightness = MacBookBrightness(),
+        continuousTime: @escaping () -> TimeInterval = { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 },
         now: @escaping () -> Date = Date.init,
         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         thermalState: @escaping @Sendable () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
@@ -29,6 +38,8 @@ final class EspressoController {
         recordThermalStop: @escaping (ThermalStopEvent) -> Void = { $0.log() }
     ) {
         self.assertionClient = assertionClient
+        self.brightness = brightness
+        self.continuousTime = continuousTime
         self.now = now
         self.uptime = uptime
         self.thermalState = thermalState
@@ -59,7 +70,7 @@ final class EspressoController {
             stop(for: heat.peak)
             return
         }
-        guard releaseCurrentAssertion(for: heat.peak) else {
+        guard releaseCurrentAssertion(for: heat.peak), duration != .away || previousBrightness == nil else {
             onStateChange?()
             return
         }
@@ -67,14 +78,23 @@ final class EspressoController {
         switch assertionClient.createAssertion(duration: duration) {
         case let .success(assertion):
             assertionID = assertion
-            session = AwakeSession(duration: duration, startUptime: uptime())
-            lastError = nil
+            session = AwakeSession(duration: duration, startTime: sessionTime(for: duration))
+            errorMessage = nil
+            if duration == .away {
+                guard let level = brightness.read(), brightness.set(0) else {
+                    _ = releaseCurrentAssertion(for: nil)
+                    errorMessage = "Couldn't dim the built-in display"
+                    onStateChange?()
+                    return
+                }
+                previousBrightness = level
+            }
             expireIfNeeded()
             AppLog.power.info("Espresso started for \(duration.menuTitle, privacy: .public)")
         case let .failure(error):
             assertionID = nil
             session = nil
-            lastError = error
+            errorMessage = error.userMessage
             AppLog.power.error("Espresso failed to start: \(error.code, privacy: .public)")
         }
 
@@ -82,16 +102,44 @@ final class EspressoController {
     }
 
     func stop(for pressure: ThermalPressure? = nil) {
+        errorMessage = nil
         _ = releaseCurrentAssertion(for: pressure)
-        lastError = nil
         onStateChange?()
     }
 
-    func expireIfNeeded(at comparisonUptime: TimeInterval? = nil) {
-        guard let remaining = session?.remainingTime(at: comparisonUptime ?? uptime()) else { return }
+    func systemWillSleep() {
+        if session?.duration == .away {
+            cancelAssertionTimer()
+        }
+    }
+
+    func systemDidWake() {
+        if session?.duration == .away {
+            expireIfNeeded()
+        } else {
+            retryBrightnessRestore()
+        }
+    }
+
+    func retryBrightnessRestore() {
+        guard needsBrightnessRestore else { return }
+        restoreBrightness()
+        onStateChange?()
+    }
+
+    private func sessionTime(for duration: AwakeDuration?) -> TimeInterval {
+        duration == .away ? continuousTime() : uptime()
+    }
+
+    func expireIfNeeded(at time: TimeInterval? = nil) {
+        guard let session, let remaining = session.remainingTime(at: time ?? sessionTime(for: session.duration))
+        else { return }
         cancelAssertionTimer()
         guard remaining > 0 else {
-            stop()
+            thermalStateDidChange()
+            if self.session != nil {
+                stop()
+            }
             return
         }
         let timer = Timer(timeInterval: remaining, repeats: false) { [weak self] _ in
@@ -104,10 +152,11 @@ final class EspressoController {
     func menuBarState(at date: Date? = nil) -> MenuBarState {
         MenuBarState(
             session: session,
-            errorMessage: lastError?.userMessage,
+            errorMessage: errorMessage,
+            brightnessWarning: needsBrightnessRestore ? "Couldn't restore brightness. Use the brightness keys." : nil,
             needsToCoolDown: needsToCoolDown,
             now: date ?? now(),
-            uptime: uptime(),
+            sessionTime: sessionTime(for: session?.duration),
             isStopping: assertionID != nil && session == nil
         )
     }
@@ -135,6 +184,7 @@ final class EspressoController {
         cancelAssertionTimer()
         let newThermalStop = session == nil ? nil : pressure
         session = nil
+        defer { restoreBrightness() }
         guard let assertionID else { return true }
         if assertionClient.releaseAssertion(assertionID) {
             self.assertionID = nil
@@ -150,12 +200,24 @@ final class EspressoController {
             recordThermalStop(.releasePending(reason))
         }
         let retry = Timer(timeInterval: 5, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop() }
+            MainActor.assumeIsolated {
+                _ = self?.releaseCurrentAssertion(for: nil)
+                self?.onStateChange?()
+            }
         }
         retry.tolerance = 0.5
         assertionTimer = retry
         RunLoop.main.add(retry, forMode: .common)
         return false
+    }
+
+    private func restoreBrightness() {
+        guard let previousBrightness else { return }
+        guard brightness.set(previousBrightness) else {
+            AppLog.power.error("Unable to restore built-in display brightness")
+            return
+        }
+        self.previousBrightness = nil
     }
 
     private func cancelAssertionTimer() {

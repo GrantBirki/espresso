@@ -5,7 +5,7 @@ import XCTest
 final class CountdownTimerTests: XCTestCase {
     func testFiniteCountdownRunsWhileEitherSurfaceIsVisible() throws {
         let countdown = CountdownTimer()
-        let session = AwakeSession(duration: .oneHour, startUptime: 0)
+        let session = AwakeSession(duration: .oneHour, startTime: 0)
         var refreshes = 0
 
         func update(menu: Bool, settings: Bool) {
@@ -34,8 +34,8 @@ final class CountdownTimerTests: XCTestCase {
 
     func testReplacingOrStoppingSessionRemovesVisibleCountdown() throws {
         let countdown = CountdownTimer()
-        for nextSession in [AwakeSession(duration: .indefinitely, startUptime: 0), nil] {
-            let session = AwakeSession(duration: .oneHour, startUptime: 0)
+        for nextSession in [AwakeSession(duration: .indefinitely, startTime: 0), nil] {
+            let session = AwakeSession(duration: .oneHour, startTime: 0)
             countdown.update(session: session, menuOpen: false, settingsVisible: true) {}
             let timer = try XCTUnwrap(countdown.timer)
             countdown.update(session: nextSession, menuOpen: true, settingsVisible: true) {

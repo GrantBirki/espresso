@@ -15,8 +15,8 @@ final class SleepAssertionControllerTests: XCTestCase {
         controller.start(duration: .fifteenMinutes)
 
         XCTAssertEqual(client.createdDurations, [.fifteenMinutes])
-        XCTAssertEqual(controller.session, AwakeSession(duration: .fifteenMinutes, startUptime: uptime))
-        XCTAssertNil(controller.lastError)
+        XCTAssertEqual(controller.session, AwakeSession(duration: .fifteenMinutes, startTime: uptime))
+        XCTAssertNil(controller.menuBarState().errorMessage)
     }
 
     func testStartReleasesExistingAssertionBeforeReplacement() {
@@ -44,7 +44,7 @@ final class SleepAssertionControllerTests: XCTestCase {
 
         XCTAssertEqual(client.releasedAssertions, [1])
         XCTAssertNil(controller.session)
-        XCTAssertNil(controller.lastError)
+        XCTAssertNil(controller.menuBarState().errorMessage)
     }
 
     func testFailedReleaseBlocksReplacementAndRetriesTheSameAssertion() {
@@ -92,7 +92,7 @@ final class SleepAssertionControllerTests: XCTestCase {
         controller.start(duration: .fifteenMinutes)
 
         XCTAssertNil(controller.session)
-        XCTAssertEqual(controller.lastError, SleepAssertionError(code: -1))
+        XCTAssertEqual(controller.menuBarState().errorMessage, "Unable to start")
         XCTAssertEqual(controller.menuBarState().statusTitle, "Unable to start")
         XCTAssertTrue(client.releasedAssertions.isEmpty)
     }
@@ -275,14 +275,17 @@ extension SleepAssertionControllerTests {
     }
 
     func testThermalNotificationsStopSessionsAndCoolingDoesNotRestartThem() {
-        let scenarios: [(AwakeDuration, ProcessInfo.ThermalState)] = [(.oneHour, .serious), (.indefinitely, .critical)]
+        let scenarios: [(AwakeDuration, ProcessInfo.ThermalState)] = [
+            (.oneHour, .serious), (.indefinitely, .critical), (.away, .serious), (.away, .critical),
+        ]
         for (duration, hotState) in scenarios {
             let client = FakeSleepAssertionClient()
+            let brightness = FakeBrightness()
             let center = NotificationCenter()
             let pressure = OSAllocatedUnfairLock(initialState: ProcessInfo.ThermalState.nominal)
             var events: [ThermalStopEvent] = []
             let controller = EspressoController(
-                assertionClient: client, thermalState: { pressure.withLock { $0 } },
+                assertionClient: client, brightness: brightness, thermalState: { pressure.withLock { $0 } },
                 notificationCenter: center, recordThermalStop: { events.append($0) }
             )
             controller.start(duration: duration)
@@ -302,6 +305,7 @@ extension SleepAssertionControllerTests {
             center.post(name: ProcessInfo.thermalStateDidChangeNotification, object: ProcessInfo.processInfo)
             wait(for: [cooled], timeout: 2)
             XCTAssertEqual(controller.menuBarState().statusTitle, "Espresso is off")
+            XCTAssertEqual(brightness.writes, duration == .away ? [0, 0.73] : [])
             XCTAssertEqual(client.createdDurations, [duration])
             XCTAssertEqual(events, [hotState == .critical ? .stopped(.critical) : .stopped(.serious)])
         }
@@ -331,7 +335,7 @@ extension SleepAssertionControllerTests {
     }
 }
 
-private final class FakeSleepAssertionClient: SleepAssertionClient {
+final class FakeSleepAssertionClient: SleepAssertionClient {
     var nextResult: Result<SleepAssertionIdentifier, SleepAssertionError>?
     var releaseSucceeds = true
     private var nextAssertion: SleepAssertionIdentifier = 1
