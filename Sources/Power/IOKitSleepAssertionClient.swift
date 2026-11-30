@@ -3,7 +3,7 @@ import IOKit.pwr_mgt
 
 extension AwakeDuration {
     var assertionType: String {
-        self == .away ? kIOPMAssertionTypePreventUserIdleSystemSleep : kIOPMAssertionTypePreventUserIdleDisplaySleep
+        kIOPMAssertionTypePreventUserIdleDisplaySleep
     }
 }
 

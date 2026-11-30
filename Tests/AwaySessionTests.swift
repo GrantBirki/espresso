@@ -6,13 +6,14 @@ import XCTest
 final class AwaySessionTests: XCTestCase {
     private let assertions = FakeSleepAssertionClient()
     private let brightness = FakeBrightness()
-    private var elapsed: TimeInterval = 100
+    private var uptime: TimeInterval = 100
+    private var wallClock = Date(timeIntervalSince1970: 1_800_000_000)
     private let eightHours: TimeInterval = 8 * 3600
 
     private func controller() -> EspressoController {
         EspressoController(
-            assertionClient: assertions, brightness: brightness, continuousTime: { self.elapsed },
-            uptime: { 50 }, thermalState: { .nominal }, notificationCenter: NotificationCenter()
+            assertionClient: assertions, brightness: brightness, now: { self.wallClock },
+            uptime: { self.uptime }, thermalState: { .nominal }, notificationCenter: NotificationCenter()
         )
     }
 
@@ -24,13 +25,13 @@ final class AwaySessionTests: XCTestCase {
         XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 8h remaining")
         XCTAssertEqual(controller.menuBarState().statusSymbolName, "moon.fill")
 
-        elapsed += eightHours - 60
+        uptime += eightHours - 60
         brightness.level = 0.5 // The user can raise brightness during Away.
         controller.expireIfNeeded()
         XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 1m remaining")
         XCTAssertEqual(brightness.level, 0.5)
 
-        elapsed += 60
+        uptime += 60
         controller.expireIfNeeded()
         controller.expireIfNeeded()
         XCTAssertEqual(brightness.writes, [0, 0.73])
@@ -38,29 +39,41 @@ final class AwaySessionTests: XCTestCase {
         XCTAssertNil(controller.session)
     }
 
-    func testSystemSleepCountsTowardTheOriginalDeadline() {
+    func testAwayAndEightHoursCountOnlyAwakeTime() {
         let controller = controller()
-        controller.start(duration: .away)
-        controller.systemWillSleep()
-        elapsed += eightHours / 2
-        controller.systemDidWake()
-        XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 4h remaining")
-        XCTAssertEqual(brightness.writes, [0])
 
-        controller.systemWillSleep()
-        elapsed += eightHours
-        controller.systemDidWake()
+        for duration in [AwakeDuration.away, .eightHours] {
+            controller.start(duration: duration)
+            let deadline = uptime + eightHours
+
+            uptime += eightHours / 2
+            wallClock.addTimeInterval(eightHours / 2)
+            // While the Mac sleeps, only the wall clock advances.
+            wallClock.addTimeInterval(eightHours)
+            controller.retryBrightnessRestore()
+            controller.expireIfNeeded()
+
+            XCTAssertEqual(controller.session?.deadline, deadline)
+            let prefix = duration == .away ? "Away" : "On"
+            XCTAssertEqual(controller.menuBarState().statusTitle, "\(prefix): 4h remaining")
+            XCTAssertEqual(brightness.level, duration == .away ? 0 : 0.73)
+
+            uptime += eightHours / 2
+            controller.expireIfNeeded()
+            XCTAssertNil(controller.session)
+        }
+
         XCTAssertEqual(brightness.writes, [0, 0.73])
-        XCTAssertEqual(assertions.releasedAssertions, [1])
-        XCTAssertNil(controller.session)
+        XCTAssertEqual(assertions.releasedAssertions, [1, 2])
     }
 
     func testReplacementAndStopRestoreTheOriginalLevel() {
         let controller = controller()
         controller.start(duration: .away)
         controller.start(duration: .away)
+        uptime += eightHours / 2
         controller.start(duration: .eightHours)
-        elapsed += eightHours
+        uptime += eightHours / 2
         controller.expireIfNeeded()
         XCTAssertEqual(controller.session?.duration, .eightHours)
         XCTAssertEqual(brightness.writes, [0, 0.73, 0, 0.73])
@@ -99,7 +112,7 @@ final class AwaySessionTests: XCTestCase {
         XCTAssertNotNil(controller.menuBarState().brightnessWarning)
 
         brightness.canWrite = true
-        controller.systemDidWake()
+        controller.retryBrightnessRestore()
         XCTAssertEqual(brightness.writes, [0, 0.73])
         XCTAssertEqual(controller.menuBarState().statusTitle, "Espresso is off")
         XCTAssertNil(controller.menuBarState().brightnessWarning)
