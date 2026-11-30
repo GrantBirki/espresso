@@ -128,7 +128,7 @@ enum AwakeDuration: String, CaseIterable, Identifiable {
         case .indefinitely:
             "Keep your Mac awake indefinitely"
         case .away:
-            "Dim the built-in display and keep your Mac awake for 8 hours"
+            "Dim the built-in display and keep your Mac awake for 8 hours. Your Mac may stay unlocked."
         }
     }
 

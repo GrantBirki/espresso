@@ -12,7 +12,6 @@ final class AppController {
     private var isMenuOpen = false
     private let countdownTimer = CountdownTimer()
     private var observations: Set<AnyCancellable> = []
-    private var sleepObservations: [NotificationCenter.ObservationToken] = []
 
     init(espressoController: EspressoController = EspressoController()) {
         settings = SettingsStore()
@@ -53,17 +52,14 @@ final class AppController {
         AppLog.app.info("Espresso AppController start")
         menuBarController.start()
         settings.synchronizeLaunchAtLogin()
-        // Cancel the Away timer synchronously before macOS suspends the app.
         let center = NSWorkspace.shared.notificationCenter
-        sleepObservations = [
-            center.addObserver(for: NSWorkspace.WillSleepMessage.self) { [weak self] _ in
-                self?.espressoController.systemWillSleep()
-            },
-            center.addObserver(for: NSWorkspace.DidWakeMessage.self) { [weak self] _ in
-                self?.espressoController.systemDidWake()
+        center.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.espressoController.retryBrightnessRestore()
                 self?.updateVisibleState()
-            },
-        ]
+            }
+            .store(in: &observations)
         Publishers.Merge(
             NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification),
             center.publisher(for: NSWorkspace.screensDidWakeNotification)
@@ -82,7 +78,6 @@ final class AppController {
     }
 
     func stop() {
-        sleepObservations.removeAll()
         observations.removeAll()
         espressoController.stop()
     }

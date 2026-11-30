@@ -144,6 +144,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             let item = NSMenuItem(title: duration.menuTitle, action: #selector(startDuration(_:)), keyEquivalent: "")
             if duration == .away {
                 item.image = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil)
+                item.subtitle = "Dims the screen. Your Mac may stay unlocked."
             }
             item.target = self
             item.representedObject = duration.rawValue
