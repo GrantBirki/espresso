@@ -67,10 +67,11 @@ struct MenuBarState: Equatable {
         if isStopping {
             return "exclamationmark.triangle"
         }
-        if selectedDuration == .away {
-            return "moon.fill"
-        }
         return isActive ? "cup.and.saucer.fill" : "cup.and.saucer"
+    }
+
+    var statusSymbolColor: NSColor? {
+        !isStopping && selectedDuration == .away ? .systemIndigo : nil
     }
 
     static let inactive = MenuBarState(session: nil, errorMessage: nil, now: Date(), sessionTime: 0)
@@ -143,7 +144,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         for duration in AwakeDuration.allCases {
             let item = NSMenuItem(title: duration.menuTitle, action: #selector(startDuration(_:)), keyEquivalent: "")
             if duration == .away {
-                item.image = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil)
+                item.image = NSImage(systemSymbolName: "cup.and.saucer.fill", accessibilityDescription: nil)
                 item.subtitle = "Dims the screen. Your Mac may stay unlocked."
             }
             item.target = self
@@ -196,7 +197,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         if let button = statusItem.button {
             if let image = NSImage(systemSymbolName: state.statusSymbolName, accessibilityDescription: "Espresso") {
-                button.image = image
+                let coloredImage = state.statusSymbolColor.flatMap { color in
+                    image.withSymbolConfiguration(.init(paletteColors: [color]))
+                }
+                coloredImage?.isTemplate = false
+                button.image = coloredImage ?? image
                 button.imagePosition = .imageOnly
                 button.title = ""
             } else {

@@ -1,3 +1,4 @@
+import AppKit
 @testable import Espresso
 import Foundation
 import XCTest
@@ -23,7 +24,8 @@ final class AwaySessionTests: XCTestCase {
         XCTAssertEqual(assertions.createdDurations, [.away])
         XCTAssertEqual(brightness.writes, [0])
         XCTAssertEqual(controller.menuBarState().statusTitle, "Away: 8h remaining")
-        XCTAssertEqual(controller.menuBarState().statusSymbolName, "moon.fill")
+        XCTAssertEqual(controller.menuBarState().statusSymbolName, "cup.and.saucer.fill")
+        XCTAssertEqual(controller.menuBarState().statusSymbolColor, .systemIndigo)
 
         uptime += eightHours - 60
         brightness.level = 0.5 // The user can raise brightness during Away.
@@ -37,6 +39,7 @@ final class AwaySessionTests: XCTestCase {
         XCTAssertEqual(brightness.writes, [0, 0.73])
         XCTAssertEqual(assertions.releasedAssertions, [1])
         XCTAssertNil(controller.session)
+        XCTAssertNil(controller.menuBarState().statusSymbolColor)
     }
 
     func testAwayAndEightHoursCountOnlyAwakeTime() {
