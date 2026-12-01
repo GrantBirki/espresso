@@ -23,7 +23,7 @@ All timed sessions, including Away, count only the time your Mac is awake. The c
 
 ## Away (8 Hours)
 
-Choose the moon to start a regular eight-hour session. Espresso also saves your MacBook's built-in display brightness and turns it down to zero. External displays stay on at their existing brightness.
+Choose **Away (8 Hours)** to start a regular eight-hour session. While Away is active, Espresso shows a filled indigo cup in the menu bar. Espresso saves your MacBook's built-in display brightness and turns it down to zero. External displays stay on at their existing brightness.
 
 **Your Mac can still be unlocked while the screen is dark.** Press Control-Command-Q to lock it before you step away.
 

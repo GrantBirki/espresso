@@ -14,6 +14,7 @@ final class MenuBarStateTests: XCTestCase {
         XCTAssertEqual(state.tooltip, "Espresso: Off")
         XCTAssertTrue(state.stopItemHidden)
         XCTAssertEqual(state.statusSymbolName, "cup.and.saucer")
+        XCTAssertNil(state.statusSymbolColor)
     }
 
     func testActiveFiniteState() {
@@ -28,6 +29,7 @@ final class MenuBarStateTests: XCTestCase {
         XCTAssertTrue(state.tooltip.hasPrefix("Espresso: On until "))
         XCTAssertFalse(state.stopItemHidden)
         XCTAssertEqual(state.statusSymbolName, "cup.and.saucer.fill")
+        XCTAssertNil(state.statusSymbolColor)
     }
 
     func testActiveIndefiniteState() {
