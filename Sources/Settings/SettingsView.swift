@@ -44,9 +44,10 @@ struct SettingsView: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     Text(
-                        "Away turns the built-in brightness down to zero for eight hours. "
-                            + "Your display can sleep and lock on its usual schedule. "
-                            + "Other sessions keep the display awake. "
+                        "All sessions keep your Mac and displays awake. "
+                            + "Away turns the built-in brightness down to zero for eight hours. "
+                            + "Your Mac may stay unlocked even when the screen is dark. "
+                            + "Press Control-Command-Q to lock it. "
                             + "Manual sleep, lid close, low battery, and thermal events can still sleep the Mac."
                     )
                     .font(.callout)

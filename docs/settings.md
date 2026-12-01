@@ -14,9 +14,11 @@ Active awake sessions are not restored after quitting or relaunching Espresso. T
 
 ## Power Behavior
 
-Regular sessions use `kIOPMAssertionTypePreventUserIdleDisplaySleep`, which prevents the display from dimming due to idle time. That also prevents idle system sleep while the assertion is active.
+All sessions use `kIOPMAssertionTypePreventUserIdleDisplaySleep`, which keeps the displays and the Mac awake during idle time. Timed sessions pause their countdown while the Mac sleeps.
 
-Away uses `kIOPMAssertionTypePreventUserIdleSystemSleep` and sets the built-in MacBook panel to zero brightness. Your display can sleep and lock on its usual schedule. Espresso reads and restores hardware brightness through Apple's private DisplayServices framework. If macOS cannot provide that control or the built-in panel is unavailable, Away reports an error. Other durations work normally.
+Away runs a regular eight-hour session and sets the MacBook's built-in brightness to zero. External displays stay on. The Mac can remain unlocked even when the built-in screen looks off. Press Control-Command-Q to lock it manually.
+
+Espresso saves and restores hardware brightness through Apple's private DisplayServices framework. If macOS cannot provide that control or the built-in panel is unavailable, Away reports an error. Other durations work normally.
 
 Thermal protection is always on. When macOS reports serious or critical thermal pressure, Espresso releases its power assertion and blocks new sessions. Once the Mac cools down, you can choose a duration to start again.
 

@@ -7,7 +7,6 @@ final class EspressoController {
     private let assertionClient: SleepAssertionClient
     private let brightness: DisplayBrightness
     private var previousBrightness: Float?
-    private let continuousTime: () -> TimeInterval
     private let now: () -> Date
     private let uptime: () -> TimeInterval
     private let thermalState: @Sendable () -> ProcessInfo.ThermalState
@@ -30,7 +29,6 @@ final class EspressoController {
     init(
         assertionClient: SleepAssertionClient = IOKitSleepAssertionClient(),
         brightness: DisplayBrightness = MacBookBrightness(),
-        continuousTime: @escaping () -> TimeInterval = { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 },
         now: @escaping () -> Date = Date.init,
         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         thermalState: @escaping @Sendable () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
@@ -39,7 +37,6 @@ final class EspressoController {
     ) {
         self.assertionClient = assertionClient
         self.brightness = brightness
-        self.continuousTime = continuousTime
         self.now = now
         self.uptime = uptime
         self.thermalState = thermalState
@@ -78,7 +75,7 @@ final class EspressoController {
         switch assertionClient.createAssertion(duration: duration) {
         case let .success(assertion):
             assertionID = assertion
-            session = AwakeSession(duration: duration, startTime: sessionTime(for: duration))
+            session = AwakeSession(duration: duration, startTime: uptime())
             errorMessage = nil
             if duration == .away {
                 guard let level = brightness.read(), brightness.set(0) else {
@@ -107,37 +104,18 @@ final class EspressoController {
         onStateChange?()
     }
 
-    func systemWillSleep() {
-        if session?.duration == .away {
-            cancelAssertionTimer()
-        }
-    }
-
-    func systemDidWake() {
-        if session?.duration == .away {
-            expireIfNeeded()
-        } else {
-            retryBrightnessRestore()
-        }
-    }
-
     func retryBrightnessRestore() {
         guard needsBrightnessRestore else { return }
         restoreBrightness()
         onStateChange?()
     }
 
-    private func sessionTime(for duration: AwakeDuration?) -> TimeInterval {
-        duration == .away ? continuousTime() : uptime()
-    }
-
     func expireIfNeeded(at time: TimeInterval? = nil) {
-        guard let session, let remaining = session.remainingTime(at: time ?? sessionTime(for: session.duration))
-        else { return }
+        guard let remaining = session?.remainingTime(at: time ?? uptime()) else { return }
         cancelAssertionTimer()
         guard remaining > 0 else {
             thermalStateDidChange()
-            if self.session != nil {
+            if session != nil {
                 stop()
             }
             return
@@ -156,7 +134,7 @@ final class EspressoController {
             brightnessWarning: needsBrightnessRestore ? "Couldn't restore brightness. Use the brightness keys." : nil,
             needsToCoolDown: needsToCoolDown,
             now: date ?? now(),
-            sessionTime: sessionTime(for: session?.duration),
+            sessionTime: uptime(),
             isStopping: assertionID != nil && session == nil
         )
     }

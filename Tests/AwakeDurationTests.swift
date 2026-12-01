@@ -53,10 +53,9 @@ final class AwakeDurationTests: XCTestCase {
         XCTAssertNil(AwakeDuration.indefinitely.seconds)
     }
 
-    func testOnlyAwayAllowsIdleDisplaySleep() {
-        XCTAssertEqual(AwakeDuration.away.assertionType, kIOPMAssertionTypePreventUserIdleSystemSleep)
-        for duration in AwakeDuration.allCases where duration != .away {
-            XCTAssertEqual(duration.assertionType, kIOPMAssertionTypePreventUserIdleDisplaySleep)
+    func testAllSessionsKeepTheDisplayAwake() {
+        for duration in AwakeDuration.allCases {
+            XCTAssertEqual(duration.assertionType, kIOPMAssertionTypePreventUserIdleDisplaySleep, duration.menuTitle)
         }
     }
 
