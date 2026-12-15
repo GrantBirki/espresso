@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORKFLOW_DIR="$ROOT_DIR/.github/workflows"
 RELEASE_WORKFLOW="$WORKFLOW_DIR/release.yml"
-FENCE_SHA="6782d29c6b53c857e5a19ac0cc890169c4513bdf"
+FENCE_SHA="64ad96a236390c25e7d2c37b512a7a0bbeb4a3a0"
 
 fail() {
   echo "GitHub Actions policy: $1" >&2
